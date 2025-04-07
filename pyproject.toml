@@ -1,0 +1,17 @@
+[tool.poetry]
+name = "4in2"
+version = "0.1.0"
+description = "ESP32 + Waveshare 4.2 in e-paper display with micropython"
+authors = ["stef <stefdev49@gmail.com>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+
+[tool.poetry.group.dev.dependencies]
+mpremote = "^1.22.0"
+esptool = "^4.7.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
