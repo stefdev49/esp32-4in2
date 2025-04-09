@@ -9,6 +9,9 @@ CS_PIN = 27
 SCK_PIN = 18
 SDI_PIN = 23
 
+# Global flag to switch between hardware and software SPI
+USE_HARDWARE_SPI = False  # Set to False to use software SPI
+
 # Global variables for e-paper interface
 spi = None
 busy = None
@@ -19,20 +22,69 @@ sck = None
 mosi = None
 flag = 0
 
+# Display resolution constants
+EPD_WIDTH = 400
+EPD_HEIGHT = 300
+
+# Flag for display version (0=new, 1=old)
+flag = 0
+
+# Look-up table for 4-gray display mode
+LUT_ALL = bytes([
+0x01,	0x0A,	0x1B,	0x0F,	0x03,	0x01,	0x01,	
+0x05,	0x0A,	0x01,	0x0A,	0x01,	0x01,	0x01,	
+0x05,	0x08,	0x03,	0x02,	0x04,	0x01,	0x01,	
+0x01,	0x04,	0x04,	0x02,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x0A,	0x1B,	0x0F,	0x03,	0x01,	0x01,	
+0x05,	0x4A,	0x01,	0x8A,	0x01,	0x01,	0x01,	
+0x05,	0x48,	0x03,	0x82,	0x84,	0x01,	0x01,	
+0x01,	0x84,	0x84,	0x82,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x0A,	0x1B,	0x8F,	0x03,	0x01,	0x01,	
+0x05,	0x4A,	0x01,	0x8A,	0x01,	0x01,	0x01,	
+0x05,	0x48,	0x83,	0x82,	0x04,	0x01,	0x01,	
+0x01,	0x04,	0x04,	0x02,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x8A,	0x1B,	0x8F,	0x03,	0x01,	0x01,	
+0x05,	0x4A,	0x01,	0x8A,	0x01,	0x01,	0x01,	
+0x05,	0x48,	0x83,	0x02,	0x04,	0x01,	0x01,	
+0x01,	0x04,	0x04,	0x02,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x8A,	0x9B,	0x8F,	0x03,	0x01,	0x01,	
+0x05,	0x4A,	0x01,	0x8A,	0x01,	0x01,	0x01,	
+0x05,	0x48,	0x03,	0x42,	0x04,	0x01,	0x01,	
+0x01,	0x04,	0x04,	0x42,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x01,	0x00,	0x00,	0x00,	0x00,	0x01,	0x01,	
+0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	
+0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	0x00,	
+0x02,	0x00,	0x00,	0x07,	0x17,	0x41,	0xA8,	
+0x32,	0x30
+])
+
 def setup_pins():
     global spi, busy, rst, dc, cs, sck, mosi
     
-    # Initialize the SPI bus with settings matching Arduino configuration
-    spi = SPI(2, baudrate=4000000, polarity=0, phase=0, firstbit=SPI.MSB,
-              sck=Pin(SCK_PIN), mosi=Pin(SDI_PIN))
+    if USE_HARDWARE_SPI:
+        # Initialize the SPI bus with settings matching Arduino configuration
+        spi = SPI(2, baudrate=4000000, polarity=0, phase=0, firstbit=SPI.MSB,
+                  sck=Pin(SCK_PIN), mosi=Pin(SDI_PIN))
+    else:
+        # Initialize pins for software SPI
+        spi = None
+        sck = Pin(SCK_PIN, Pin.OUT)
+        mosi = Pin(SDI_PIN, Pin.OUT)
     
     # Initialize all the pins
     busy = Pin(BUSY_PIN, Pin.IN)      # Busy signal input
     rst = Pin(RST_PIN, Pin.OUT)       # Reset control
     dc = Pin(DC_PIN, Pin.OUT)         # Data/Command control
     cs = Pin(CS_PIN, Pin.OUT)         # Chip select
-    sck = Pin(SCK_PIN, Pin.OUT)       # SPI clock
-    mosi = Pin(SDI_PIN, Pin.OUT)      # SPI data input
     
     # Set initial pin states
     cs.on()                           # Disable chip select
@@ -41,13 +93,22 @@ def setup_pins():
 
 def spi_write_byte(data):
     """Write a single byte to the SPI bus."""
-    spi.write(bytes([data]))
+    if USE_HARDWARE_SPI:
+        spi.write(bytes([data]))
+    else:
+        spi_send_byte_soft(data)
 
 def spi_write_bytes(data, length=None):
     """Write multiple bytes to the SPI bus."""
-    if length is None:
-        length = len(data)
-    spi.write(bytes(data[:length]))
+    if USE_HARDWARE_SPI:
+        if length is None:
+            length = len(data)
+        spi.write(bytes(data[:length]))
+    else:
+        if length is None:
+            length = len(data)
+        for i in range(length):
+            spi_send_byte_soft(data)
 
 def spi_send_byte_soft(data):
     """Software SPI implementation to send a byte."""
@@ -92,149 +153,61 @@ def deinit_spi():
 
 def epd_reset():
     """Software reset for the e-Paper display."""
-    global rst
     rst.on()  # Set RST pin high
-    time.sleep_ms(200)
+    time.sleep_ms(100)  # 100ms delay
     rst.off()  # Set RST pin low
-    time.sleep_ms(2)
+    time.sleep_ms(2)  # 2ms delay
     rst.on()  # Set RST pin high
-    time.sleep_ms(200)
+    time.sleep_ms(100)  # 100ms delay
 
 def send_command(command):
     """Send command to the e-Paper display."""
-    global dc, cs
-    dc.off()  # Command mode
-    cs.off()  # Select device
+    dc.off()  # Command mode (DC pin low)
+    cs.off()  # Select device (CS pin low)
     spi_write_byte(command)
-    cs.on()   # Deselect device
+    cs.on()   # Deselect device (CS pin high)
 
 def send_data(data):
     """Send data to the e-Paper display."""
-    global dc, cs
-    dc.on()   # Data mode
-    cs.off()  # Select device
+    dc.on()   # Data mode (DC pin high)
+    cs.off()  # Select device (CS pin low)
     spi_write_byte(data)
-    cs.on()   # Deselect device
+    cs.on()   # Deselect device (CS pin high)
 
 def read_busy():
     """Wait until the busy pin goes LOW (idle state)."""
-    global busy
     print("e-Paper busy")
     while busy.value() == 1:      # HIGH: busy, LOW: idle
         time.sleep_ms(10)
     print("e-Paper busy release")
 
-def read_busy_legacy():
-    """Alternative busy check method for older firmware."""
-    global busy
-    print("e-Paper busy")
-    while True:
-        send_command(0x71)
-        time.sleep_ms(20)
-        if busy.value() == 0:     # 0: idle, 1: busy
-            break
-    time.sleep_ms(20)
-    print("e-Paper busy release")
-
-# Display resolution
-EPD_WIDTH = 400
-EPD_HEIGHT = 300
-
-def init():
-    """Initialize the e-Paper display."""
-    epd_reset()
-    
-    send_command(0x04)  # POWER_ON
-    read_busy()
-    
-    send_command(0x00)  # PANEL_SETTING
-    send_data(0x0f)     # KW-BF   KWR-AF    BWROTP 0f
-    
-    send_command(0x61)  # RESOLUTION_SETTING
-    send_data(EPD_WIDTH & 0xff)
-    send_data((EPD_WIDTH >> 8) & 0xff)
-    send_data(EPD_HEIGHT & 0xff)
-    send_data((EPD_HEIGHT >> 8) & 0xff)
-
-def clear():
-    """Clear the display to white."""
-    buffer_size = int(EPD_WIDTH * EPD_HEIGHT / 8)
-    
-    send_command(0x24)  # DATA_START_TRANSMISSION_1 (Black)
-    for i in range(buffer_size):
-        send_data(0xFF)  # White
-        
-    send_command(0x26)  # DATA_START_TRANSMISSION_2 (Red)
-    for i in range(buffer_size):
-        send_data(0x00)  # White
-    
+def turn_on_display():
+    """Turn on the display with normal mode."""
     send_command(0x22)
-    send_command(0xF7)
+    send_data(0xF7)
     send_command(0x20)
-    time.sleep_ms(100)
     read_busy()
 
-def display(black_buffer, red_buffer):
-    """Display black and red buffers on the screen.
-    Args:
-        black_buffer: The black channel image buffer
-        red_buffer: The red channel image buffer
-    """
-    global flag
-    
-    width = (EPD_WIDTH + 7) // 8  # Width in bytes (ceiling division by 8)
-    height = EPD_HEIGHT
-    
-    if flag == 0:  # New display version
-        # Black data
-        send_command(0x24)
-        for j in range(height):
-            for i in range(width):
-                send_data(black_buffer[i + j * width])
-        
-        # Red data
-        send_command(0x26)
-        for j in range(height):
-            for i in range(width):
-                send_data(~red_buffer[i + j * width] & 0xFF)  # Invert red data
-        
-        send_command(0x22)
-        send_data(0xF7)
-        send_command(0x20)
-        read_busy()
-    
-    else:  # Old display version
-        # Black data
-        send_command(0x10)
-        for j in range(height):
-            for i in range(width):
-                send_data(black_buffer[i + j * width])
-        
-        # Red data
-        send_command(0x13)
-        for j in range(height):
-            for i in range(width):
-                send_data(~red_buffer[i + j * width] & 0xFF)  # Invert red data
-        
-        send_command(0x12)
-        time.sleep_ms(100)
-        read_busy()
+def turn_on_display_fast():
+    """Turn on the display with fast mode."""
+    send_command(0x22)
+    send_data(0xC7)
+    send_command(0x20)
+    read_busy()
 
-def sleep():
-    """Put the display into deep sleep mode."""
-    global flag
-    if flag == 0:
-        # New display version sleep
-        send_command(0x10)
-        send_data(0x03)
-    else:
-        # Old display version sleep
-        send_command(0x50)
-        send_data(0xf7)
-        send_command(0x02)
-        read_busy()
-        send_command(0x07)
-        send_data(0xA5)
+def turn_on_display_partial():
+    """Turn on the display for partial refresh."""
+    send_command(0x22)
+    send_data(0xFF)
+    send_command(0x20)
+    read_busy()
+
+def turn_on_display_4gray():
+    """Turn on the display in 4 gray scale mode."""
+    send_command(0x22)
+    send_data(0xCF)
+    send_command(0x20)
+    read_busy()
 
 def set_windows(x_start, y_start, x_end, y_end):
     """Set the display window area."""
@@ -257,73 +230,314 @@ def set_cursor(x_start, y_start):
     send_data(y_start & 0xFF)
     send_data((y_start >> 8) & 0xFF)
 
-def init_display():
-    """Initialize the display. This will detect the display version and initialize accordingly."""
-    global flag
-    epd_reset()
+def load_4gray_lut():
+    """Load the 4-gray Look-Up Table."""
+    # WS byte 0~152
+    send_command(0x32)
+    for i in range(227):
+        send_data(LUT_ALL[i])
     
-    # Test display version
-    deinit_spi()
-    dc.off()
-    spi_send_byte_soft(0x2F)
-    time.sleep_ms(50)
+    # WS byte 153 - Option for LUT end
+    send_command(0x3F)
+    send_data(LUT_ALL[227])
     
-    dc.on()
-    version = spi_read_byte_soft()
-    print(f"Display version: {hex(version)}")
+    # WS byte 154 - Gate level
+    send_command(0x03)
+    send_data(LUT_ALL[228])  # VGH
     
-    setup_pins()  # Reinitialize SPI
+    # WS bytes 155~157 - Source level
+    send_command(0x04)
+    send_data(LUT_ALL[229])  # VSH1
+    send_data(LUT_ALL[230])  # VSH2
+    send_data(LUT_ALL[231])  # VSL
     
-    if version == 0x01:
-        flag = 0
-        init_display_new()
-    else:
-        flag = 1
-        init_display_old()
+    # WS byte 158 - VCOM level
+    send_command(0x2C)
+    send_data(LUT_ALL[232])  # VCOM
 
-def init_display_old():
-    """Initialize old version of the display."""
+def init():
+    """Initialize the e-Paper display."""
     epd_reset()
     read_busy()
-    
-    send_command(0x04)  # Soft reset
+    send_command(0x12)   # soft reset
     read_busy()
     
-    send_command(0x00)  # BorderWavefrom
-    send_data(0x0F)
+    send_command(0x21)   # Display update control
+    send_data(0x40)
+    send_data(0x00)
 
-def init_display_new():
-    """Initialize new version of the display."""
-    epd_reset()
-    read_busy()
-    
-    send_command(0x12)  # Soft reset
-    read_busy()
-    
-    send_command(0x3C)  # BorderWavefrom
+    send_command(0x3C)   # BorderWavefrom
     send_data(0x05)
     
-    send_command(0x18)  # Read built-in temperature sensor
-    send_data(0x80)
-    
-    send_command(0x11)  # Data entry mode
-    send_data(0x03)    # X-mode
+    send_command(0x11)   # data entry mode
+    send_data(0x03)      # X-mode
     
     set_windows(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
     set_cursor(0, 0)
     read_busy()
 
-# Display resolution constants
-EPD_WIDTH = 400
-EPD_HEIGHT = 300
+def init_fast(mode):
+    """Initialize the display in fast mode.
+    Args:
+        mode: Speed mode - 0 for 1.5s refresh, 1 for 1s refresh
+    """
+    epd_reset()
+    read_busy()
+    send_command(0x12)   # soft reset
+    read_busy()
 
-# Flag for display version (0=new, 1=old)
-flag = 0
+    send_command(0x21)
+    send_data(0x40)
+    send_data(0x00)
+
+    send_command(0x3C)
+    send_data(0x05)
+
+    if mode == 0:  # 1.5s
+        send_command(0x1A)
+        send_data(0x6E)
+    else:  # 1.0s
+        send_command(0x1A)
+        send_data(0x5A)
+
+    send_command(0x22)   # Load temperature value
+    send_data(0x91)
+    send_command(0x20)
+    read_busy()
+
+    send_command(0x11)   # data entry mode
+    send_data(0x03)      # X-mode
+    
+    set_windows(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
+    set_cursor(0, 0)
+    read_busy()
+
+def init_4gray():
+    """Initialize the display in 4-gray mode."""
+    epd_reset()
+    
+    send_command(0x12)   # soft reset
+    read_busy()
+
+    send_command(0x21)
+    send_data(0x00)
+    send_data(0x00)
+
+    send_command(0x3C)   # BorderWavefrom
+    send_data(0x03)
+
+    send_command(0x0C)   # BTST
+    send_data(0x8B)
+    send_data(0x9C)
+    send_data(0xA4)
+    send_data(0x0F)
+
+    load_4gray_lut()     # Load 4-gray look-up table
+
+    send_command(0x11)   # data entry mode
+    send_data(0x03)      # X-mode
+    
+    set_windows(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
+    set_cursor(0, 0)
+
+def clear():
+    """Clear the display screen to white."""
+    width = (EPD_WIDTH + 7) // 8  # Width in bytes, ceiling division
+    height = EPD_HEIGHT
+
+    send_command(0x24)
+    for j in range(height):
+        for i in range(width):
+            send_data(0xFF)  # White
+
+    send_command(0x26)
+    for j in range(height):
+        for i in range(width):
+            send_data(0xFF)  # White
+            
+    turn_on_display()
+
+def display(image):
+    """Display a black and white image.
+    Args:
+        image: Buffer containing the image data
+    """
+    width = (EPD_WIDTH + 7) // 8  # Width in bytes
+    height = EPD_HEIGHT
+
+    send_command(0x24)
+    for j in range(height):
+        for i in range(width):
+            send_data(image[i + j * width])
+
+    send_command(0x26)
+    for j in range(height):
+        for i in range(width):
+            send_data(image[i + j * width])
+            
+    turn_on_display()
+
+def display_fast(image):
+    """Display an image using fast refresh mode.
+    Args:
+        image: Buffer containing the image data
+    """
+    width = (EPD_WIDTH + 7) // 8  # Width in bytes
+    height = EPD_HEIGHT
+
+    send_command(0x24)
+    for j in range(height):
+        for i in range(width):
+            send_data(image[i + j * width])
+
+    send_command(0x26)
+    for j in range(height):
+        for i in range(width):
+            send_data(image[i + j * width])
+            
+    turn_on_display_fast()
+
+def display_4gray(image):
+    """Display a 4-level grayscale image.
+    Args:
+        image: Buffer containing the 4-gray image data
+    """
+    send_command(0x24)
+    for m in range(EPD_HEIGHT):
+        for i in range(EPD_WIDTH // 8):
+            temp3 = 0
+            for j in range(2):
+                temp1 = image[(m * (EPD_WIDTH // 8) + i) * 2 + j]
+                for k in range(2):
+                    temp2 = temp1 & 0xC0
+                    if temp2 == 0xC0:
+                        temp3 |= 0x01  # white
+                    elif temp2 == 0x00:
+                        temp3 |= 0x00  # black
+                    elif temp2 == 0x80:
+                        temp3 |= 0x00  # gray1
+                    else:  # 0x40
+                        temp3 |= 0x01  # gray2
+                    temp3 <<= 1
+                    
+                    temp1 <<= 2
+                    temp2 = temp1 & 0xC0
+                    if temp2 == 0xC0:
+                        temp3 |= 0x01  # white
+                    elif temp2 == 0x00:
+                        temp3 |= 0x00  # black
+                    elif temp2 == 0x80:
+                        temp3 |= 0x00  # gray1
+                    else:  # 0x40
+                        temp3 |= 0x01  # gray2
+                    if j != 1 or k != 1:
+                        temp3 <<= 1
+                    
+                    temp1 <<= 2
+            send_data(temp3)
+
+    send_command(0x26)
+    for m in range(EPD_HEIGHT):
+        for i in range(EPD_WIDTH // 8):
+            temp3 = 0
+            for j in range(2):
+                temp1 = image[(m * (EPD_WIDTH // 8) + i) * 2 + j]
+                for k in range(2):
+                    temp2 = temp1 & 0xC0
+                    if temp2 == 0xC0:
+                        temp3 |= 0x01  # white
+                    elif temp2 == 0x00:
+                        temp3 |= 0x00  # black
+                    elif temp2 == 0x80:
+                        temp3 |= 0x01  # gray1
+                    else:  # 0x40
+                        temp3 |= 0x00  # gray2
+                    temp3 <<= 1
+                    
+                    temp1 <<= 2
+                    temp2 = temp1 & 0xC0
+                    if temp2 == 0xC0:
+                        temp3 |= 0x01  # white
+                    elif temp2 == 0x00:
+                        temp3 |= 0x00  # black
+                    elif temp2 == 0x80:
+                        temp3 |= 0x01  # gray1
+                    else:  # 0x40
+                        temp3 |= 0x00  # gray2
+                    if j != 1 or k != 1:
+                        temp3 <<= 1
+                    
+                    temp1 <<= 2
+            send_data(temp3)
+            
+    turn_on_display_4gray()
+
+def display_partial(image, x_start, y_start, x_end, y_end):
+    """Display partial update in the specified window.
+    Args:
+        image: Buffer containing the partial update data
+        x_start, y_start: Starting coordinates
+        x_end, y_end: Ending coordinates
+    """
+    if ((x_start % 8 + x_end % 8 == 8 and x_start % 8 > x_end % 8) or 
+        x_start % 8 + x_end % 8 == 0 or (x_end - x_start) % 8 == 0):
+        x_start = x_start // 8
+        x_end = x_end // 8
+    else:
+        x_start = x_start // 8
+        x_end = x_end // 8 + 1 if x_end % 8 else x_end // 8
+
+    width = x_end - x_start
+    image_counter = width * (y_end - y_start)
+
+    x_end -= 1
+    y_end -= 1
+
+    send_command(0x21)
+    send_data(0x00)
+    send_data(0x00)
+
+    send_command(0x3C)
+    send_data(0x80)
+
+    send_command(0x11)  # data entry mode
+    send_data(0x03)     # x increment
+
+    send_command(0x44)  # set RAM x address
+    send_data(x_start & 0xFF)
+    send_data(x_end & 0xFF)
+    
+    send_command(0x45)  # set RAM y address
+    send_data(y_start & 0xFF)
+    send_data((y_start >> 8) & 0x01)
+    send_data(y_end & 0xFF)
+    send_data((y_end >> 8) & 0x01)
+
+    send_command(0x4E)  # set RAM x counter
+    send_data(x_start & 0xFF)
+    
+    send_command(0x4F)  # set RAM y counter
+    send_data(y_start & 0xFF)
+    send_data((y_start >> 8) & 0x01)
+
+    read_busy()
+
+    send_command(0x24)
+    for j in range(image_counter):
+        send_data(image[j])
+        
+    turn_on_display_partial()
+
+def sleep():
+    """Put display into deep sleep mode."""
+    send_command(0x10)  # Deep sleep
+    send_data(0x01)
+    time.sleep_ms(200)
 
 if __name__ == "__main__":
     setup_pins()                  # Configure the e-Paper display
-    epd_reset()                   # Reset the display
-    init_display_new()                       # Initialize the display
-    clear()                       # Clear the display
-    time.sleep(2)                # Wait for 2 seconds
-    sleep()                      # Put the display to sleep
+    init()
+    clear()                      # Clear the display
+    init_4gray()               # Initialize 4-gray mode
+    clear()                      # Clear the display
+    sleep()                     # Put the display to sleep
