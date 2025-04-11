@@ -540,5 +540,12 @@ if __name__ == "__main__":
     init()
     print("clear()")
     clear()
+    print("display()")
+    # Example image data (black and white)
+    image_data = [0xFF] * (EPD_WIDTH // 8 * EPD_HEIGHT)  # Dummy image data
+    # Fill with white pixels on first row
+    for i in range(EPD_WIDTH // 8):
+        image_data[i] = 0x00
+    display(image_data)          # Display the image
     print("sleep()") 
     sleep()                     # Put the display to sleep
