@@ -1,4 +1,4 @@
-from machine import Pin, SPI
+from machine import Pin, SoftSPI, SPI
 import time
 
 # Pin definitions for e-Paper display
@@ -10,7 +10,7 @@ SCK_PIN = 18
 SDI_PIN = 23
 
 # Global flag to switch between hardware and software SPI
-USE_HARDWARE_SPI = False  # Set to False to use software SPI
+USE_HARDWARE_SPI = True  # Set to False to use software SPI
 
 # Global variables for e-paper interface
 spi = None
@@ -72,7 +72,7 @@ def setup_pins():
     
     if USE_HARDWARE_SPI:
         # Initialize the SPI bus with settings matching Arduino configuration
-        spi = SPI(2, baudrate=4000000, polarity=0, phase=0, firstbit=SPI.MSB,
+        spi = SPI(1, baudrate=4000000, polarity=0, phase=0, firstbit=SPI.MSB,
                   sck=Pin(SCK_PIN), mosi=Pin(SDI_PIN))
     else:
         # Initialize pins for software SPI
@@ -536,8 +536,9 @@ def sleep():
 
 if __name__ == "__main__":
     setup_pins()                  # Configure the e-Paper display
+    print("init()")
     init()
-    clear()                      # Clear the display
-    init_4gray()               # Initialize 4-gray mode
-    clear()                      # Clear the display
+    print("clear()")
+    clear()
+    print("sleep()") 
     sleep()                     # Put the display to sleep
