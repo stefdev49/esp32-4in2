@@ -151,7 +151,7 @@ def deinit_spi():
     Pin(SCK_PIN, Pin.OUT)
     Pin(SDI_PIN, Pin.OUT)
 
-def epd_reset():
+def reset():
     """Software reset for the e-Paper display."""
     rst.on()  # Set RST pin high
     time.sleep_ms(100)  # 100ms delay
@@ -257,7 +257,7 @@ def load_4gray_lut():
 
 def init():
     """Initialize the e-Paper display."""
-    epd_reset()
+    reset()
     read_busy()
     send_command(0x12)   # soft reset
     read_busy()
@@ -281,7 +281,7 @@ def init_fast(mode):
     Args:
         mode: Speed mode - 0 for 1.5s refresh, 1 for 1s refresh
     """
-    epd_reset()
+    reset()
     read_busy()
     send_command(0x12)   # soft reset
     read_busy()
@@ -314,7 +314,7 @@ def init_fast(mode):
 
 def init_4gray():
     """Initialize the display in 4-gray mode."""
-    epd_reset()
+    reset()
     
     send_command(0x12)   # soft reset
     read_busy()
@@ -534,6 +534,28 @@ def sleep():
     send_data(0x01)
     time.sleep_ms(200)
 
+def draw_frame(image_data):
+    """Draw a frame border on the display.
+    Args:
+        image_data: Buffer to draw the frame into
+    Returns:
+        Modified image_data with frame drawn
+    """
+    # Draw first column
+    for i in range(0, EPD_WIDTH // 8 * EPD_HEIGHT, EPD_WIDTH // 8):
+        image_data[i] = 0x7F
+    # Draw last column
+    for i in range(EPD_WIDTH // 8 - 1, EPD_WIDTH // 8 * EPD_HEIGHT, EPD_WIDTH // 8):
+        image_data[i] = 0x01
+    # Draw first row
+    for i in range(EPD_WIDTH // 8):
+        image_data[i] = 0x00
+    # Draw last row
+    for i in range(EPD_WIDTH // 8 * (EPD_HEIGHT - 1), EPD_WIDTH // 8 * EPD_HEIGHT):
+        image_data[i] = 0x00
+        
+    return image_data
+
 if __name__ == "__main__":
     setup_pins()                  # Configure the e-Paper display
     print("init()")
@@ -543,9 +565,8 @@ if __name__ == "__main__":
     print("display()")
     # Example image data (black and white)
     image_data = [0xFF] * (EPD_WIDTH // 8 * EPD_HEIGHT)  # Dummy image data
-    # Fill with white pixels on first row
-    for i in range(EPD_WIDTH // 8):
-        image_data[i] = 0x00
+    # Draw frame and display it
+    image_data = draw_frame(image_data)
     display(image_data)          # Display the image
     print("sleep()") 
     sleep()                     # Put the display to sleep
