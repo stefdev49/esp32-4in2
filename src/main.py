@@ -546,7 +546,7 @@ def draw_frame(image_data):
         image_data[i] = 0x7F
     # Draw last column
     for i in range(EPD_WIDTH // 8 - 1, EPD_WIDTH // 8 * EPD_HEIGHT, EPD_WIDTH // 8):
-        image_data[i] = 0x01
+        image_data[i] = 0xFE
     # Draw first row
     for i in range(EPD_WIDTH // 8):
         image_data[i] = 0x00
