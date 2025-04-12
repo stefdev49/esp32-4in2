@@ -220,9 +220,14 @@ if __name__ == "__main__":
         gray[y * EPD_WIDTH_BYTES+2] = 0x00
         black[y * EPD_WIDTH_BYTES+2] = 0xFF
     
+    # Draw diagonal line
+    draw_line(0, 0, 399, 299, gray, black, color=0)  # Draw black line
+    
     # Print test text
     print_text("Coucou!", 80, 80, gray, black, 0)  # Print in black at position (80,80)
     print_text_scaled("COUCOU!", 80, 90, 2, gray, black, 1)  # Print in dark gray scaled x2
+    
+    
     # Display the image
     print("display_4gray_new()")
     epd.display_4gray_new(gray, black)
