@@ -1,12 +1,43 @@
 from epaper import EPaper, EPD_WIDTH_BYTES, EPD_HEIGHT
-# Add these imports at the top
+import micropython
 from font8x8 import FONT8X8
+from micropython import const  # Add const import
 
-# Add constants
+# Constants
 CHAR_WIDTH = const(8)
 CHAR_HEIGHT = const(8)
 PIXELS_PER_BYTE = const(8)
 
+@micropython.native
+def draw_line(x1, y1, x2, y2, gray_buffer, black_buffer, color=0):
+    """Draw a single line using Bresenham's algorithm"""
+    dx = abs(x2 - x1)
+    dy = abs(y2 - y1)
+    sx = 1 if x1 < x2 else -1
+    sy = 1 if y1 < y2 else -1
+    err = dx - dy
+    
+    while True:
+        # Plot point (x1, y1)
+        byte_pos = (x1 // 8) + (y1 * EPD_WIDTH_BYTES)
+        bit_pos = 7 - (x1 % 8)
+        
+        if color in (0, 1):
+            gray_buffer[byte_pos] &= ~(1 << bit_pos)
+        if color in (0, 2):
+            black_buffer[byte_pos] &= ~(1 << bit_pos)
+            
+        if x1 == x2 and y1 == y2:
+            break
+        e2 = 2 * err
+        if e2 > -dy:
+            err -= dy
+            x1 += sx
+        if e2 < dx:
+            err += dx
+            y1 += sy
+
+@micropython.native
 def print_char(char, x, y, gray_buffer, black_buffer, color=0):
     """Print a single character on the e-paper display.
     Args:
@@ -68,6 +99,7 @@ def print_char(char, x, y, gray_buffer, black_buffer, color=0):
                 gray_buffer[curr_byte_x + (y + cy) * EPD_WIDTH_BYTES] = gray_byte
                 black_buffer[curr_byte_x + (y + cy) * EPD_WIDTH_BYTES] = black_byte
 
+@micropython.native
 def print_text(text, x, y, gray_buffer, black_buffer, color=0):
     """Print text string on the display.
     Args:
@@ -82,6 +114,54 @@ def print_text(text, x, y, gray_buffer, black_buffer, color=0):
     for char in text:
         print_char(char, cursor_x, y, gray_buffer, black_buffer, color)
         cursor_x += CHAR_WIDTH
+
+@micropython.native
+def print_char_scaled(char, x, y, scale, gray_buffer, black_buffer, color=0):
+    """Print a scaled character"""
+    char_idx = ord(char) - 0x20
+    if char_idx < 0 or char_idx >= len(FONT8X8):
+        return
+        
+    char_bitmap = FONT8X8[char_idx]
+    
+    for cy in range(CHAR_HEIGHT):
+        for sy in range(scale):  # Scale vertically
+            if y + (cy * scale) + sy >= EPD_HEIGHT:
+                break
+                
+            row = char_bitmap[cy]
+            for cx in range(CHAR_WIDTH):
+                for sx in range(scale):  # Scale horizontally
+                    if x + (cx * scale) + sx >= EPD_WIDTH_BYTES * 8:
+                        break
+                        
+                    if row & (1 << cx):
+                        px = x + (cx * scale) + sx
+                        py = y + (cy * scale) + sy
+                        byte_pos = (px // 8) + (py * EPD_WIDTH_BYTES)
+                        bit_pos = 7 - (px % 8)
+                        
+                        if color in (0, 1):
+                            gray_buffer[byte_pos] &= ~(1 << bit_pos)
+                        if color in (0, 2):
+                            black_buffer[byte_pos] &= ~(1 << bit_pos)
+
+@micropython.native
+def print_text_scaled(text, x, y, scale, gray_buffer, black_buffer, color=0):
+    """Print scaled text string on the display.
+    Args:
+        text: String to print
+        x: Starting X position in pixels
+        y: Starting Y position in pixels
+        scale: Scaling factor (1 for normal, 2 for double size, etc.)
+        gray_buffer: Buffer for gray bits
+        black_buffer: Buffer for black bits
+        color: Color value (0=black, 1=dark gray, 2=light gray, 3=white)
+    """
+    cursor_x = x
+    for char in text:
+        print_char_scaled(char, cursor_x, y, scale, gray_buffer, black_buffer, color)
+        cursor_x += CHAR_WIDTH * scale
 
 def draw_frame(image_data):
     """Draw a frame border on the display.
@@ -141,8 +221,8 @@ if __name__ == "__main__":
         black[y * EPD_WIDTH_BYTES+2] = 0xFF
     
     # Print test text
-    print_text("Coucou!", 80, 80, gray, black, 0)  # Print in black at position (10,10)
-    
+    print_text("Coucou!", 80, 80, gray, black, 0)  # Print in black at position (80,80)
+    print_text_scaled("COUCOU!", 80, 90, 2, gray, black, 1)  # Print in dark gray scaled x2
     # Display the image
     print("display_4gray_new()")
     epd.display_4gray_new(gray, black)
