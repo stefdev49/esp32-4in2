@@ -1,5 +1,5 @@
 from machine import Pin, SPI
-import time
+from time import sleep_ms
 
 # Pin definitions for e-Paper display
 BUSY_PIN = 13
@@ -153,11 +153,11 @@ def deinit_spi():
 def reset():
     """Software reset for the e-Paper display."""
     rst.on()  # Set RST pin high
-    time.sleep_ms(100)  # 100ms delay
+    sleep_ms(100)  # 100ms delay
     rst.off()  # Set RST pin low
-    time.sleep_ms(2)  # 2ms delay
+    sleep_ms(2)  # 2ms delay
     rst.on()  # Set RST pin high
-    time.sleep_ms(100)  # 100ms delay
+    sleep_ms(100)  # 100ms delay
 
 def send_command(command):
     """Send command to the e-Paper display."""
@@ -190,7 +190,7 @@ def read_busy():
     """Wait until the busy pin goes LOW (idle state)."""
     print("e-Paper busy")
     while busy.value() == 1:      # HIGH: busy, LOW: idle
-        time.sleep_ms(10)
+        sleep_ms(10)
     print("e-Paper busy release")
 
 def turn_on_display():
@@ -217,7 +217,7 @@ def turn_on_display_partial():
 def turn_on_display_4gray():
     """Turn on the display in 4 gray scale mode."""
     send_command(0x22)
-    send_data(0xCF)
+    send_data(0xCF)  # CF
     send_command(0x20)
     read_busy()
 
@@ -344,6 +344,11 @@ def init_4gray():
     send_data(0xA4)
     send_data(0x0F)
 
+    # send_command(0x01)    
+    # send_data(0x2B) 
+    # send_data(0x01) 
+    # send_data(0x00)
+
     load_4gray_lut()     # Load 4-gray look-up table
 
     send_command(0x11)   # data entry mode
@@ -353,20 +358,19 @@ def init_4gray():
     set_cursor(0, 0)
     read_busy()
 
+@micropython.native
 def clear():
     """Clear the display screen to white."""
     width = EPD_WIDTH_BYTES
     height = EPD_HEIGHT
 
     send_command(0x24)
-    for j in range(height):
-        for i in range(width):
-            send_data(0xFF)  # White
+    for j in range(height*width):
+        send_data(0xFF)  # White
 
     send_command(0x26)
-    for j in range(height):
-        for i in range(width):
-            send_data(0xFF)  # White
+    for j in range(height*width):
+        send_data(0xFF)  # White
             
     turn_on_display()
 
@@ -405,6 +409,19 @@ def display_new(image):
     send_data_bytes(image, width * EPD_HEIGHT)
             
     turn_on_display()
+
+def display_4gray_new(black, grey):
+    """Display a black and white image.
+    Args:
+        image: Buffer containing the image data
+    """
+    send_command(0x24)
+    send_data_bytes(black, EPD_WIDTH_BYTES * EPD_HEIGHT)
+
+    send_command(0x26)
+    send_data_bytes(grey, EPD_WIDTH_BYTES * EPD_HEIGHT)
+            
+    turn_on_display_4gray()
 
 def display_fast(image):
     """Display an image using fast refresh mode.
@@ -561,7 +578,7 @@ def sleep():
     """Put display into deep sleep mode."""
     send_command(0x10)  # Deep sleep
     send_data(0x01)
-    time.sleep_ms(200)
+    sleep_ms(200)
 
 def draw_frame(image_data):
     """Draw a frame border on the display.
@@ -594,12 +611,33 @@ if __name__ == "__main__":
     init()
     print("clear()")
     clear()
-    print("display()")
+    print("init_4gray()")
     # Example image data (black and white)
-    image_data = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)  # Dummy image data
+    black = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)  # Dummy image data
+    grey = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)  # Dummy image data
+    init_4gray()
+    for i in range(EPD_WIDTH_BYTES * EPD_HEIGHT):
+        black[i] = 0xFF
+        grey[i] = 0xFF
+    # black grey
+    # 0xFF 0xFF -> white
+    # 0x00 0xFF -> light gray
+    # 0xFF 0x00 -> dark gray
+    # 0x00 0x00 -> black
+    for y in range(0, EPD_HEIGHT):
+        # 0x00 0x00 -> black
+        black[y * EPD_WIDTH_BYTES] = 0x00
+        grey[y * EPD_WIDTH_BYTES] = 0x00
+        # 0x00 0xFF -> light gray
+        black[y * EPD_WIDTH_BYTES+1] = 0x00
+        grey[y * EPD_WIDTH_BYTES+1] = 0xFF
+        # 0xFF 0x00 -> dark gray
+        black[y * EPD_WIDTH_BYTES+2] = 0xFF
+        grey[y * EPD_WIDTH_BYTES+2] = 0x00
     # Draw frame and display it
-    image_data = draw_frame(image_data)
-    display_new(image_data)          # Display the image
+    # black = draw_frame(black)
+    print("display_4gray_new()")
+    display_4gray_new(black, grey)          # Display the image
     # print("clear()")
     # clear()
     print("sleep()")
