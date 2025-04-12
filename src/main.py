@@ -424,16 +424,23 @@ def display_new(image):
             
     turn_on_display()
 
-def display_4gray_new(black, grey):
-    """Display a black and white image.
+def display_4gray_new(gray, black):
+    """Display a 4 gray levels image
     Args:
-        image: Buffer containing the image data
+        black: most significant darkness
+        gray: least significant darkness
+    Levels are inverted :
+    | gray | black | color      |
+    | 0xFF | 0xFF  | white      |
+    | 0x00 | 0xFF  | light gray |
+    | 0xFF | 0x00  | dark gray  |
+    | 0x00 | 0x00  | black      |
     """
     send_command(0x24)
-    send_data_bytes(black, EPD_WIDTH_BYTES * EPD_HEIGHT)
+    send_data_bytes(gray, EPD_WIDTH_BYTES * EPD_HEIGHT)
 
     send_command(0x26)
-    send_data_bytes(grey, EPD_WIDTH_BYTES * EPD_HEIGHT)
+    send_data_bytes(black, EPD_WIDTH_BYTES * EPD_HEIGHT)
             
     turn_on_display_4gray()
 
@@ -627,31 +634,31 @@ if __name__ == "__main__":
     clear()
     print("init_4gray()")
     # Example image data (black and white)
+    gray = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)  # Dummy image data
     black = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)  # Dummy image data
-    grey = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)  # Dummy image data
     init_4gray()
     for i in range(EPD_WIDTH_BYTES * EPD_HEIGHT):
+        gray[i] = 0xFF
         black[i] = 0xFF
-        grey[i] = 0xFF
-    # black grey
+    # gray black
     # 0xFF 0xFF -> white
     # 0x00 0xFF -> light gray
     # 0xFF 0x00 -> dark gray
     # 0x00 0x00 -> black
+    black = draw_frame(black)
     for y in range(0, EPD_HEIGHT):
         # 0x00 0x00 -> black
+        gray[y * EPD_WIDTH_BYTES] = 0x00
         black[y * EPD_WIDTH_BYTES] = 0x00
-        grey[y * EPD_WIDTH_BYTES] = 0x00
-        # 0x00 0xFF -> light gray
+        # 0x00 0xFF -> dark gray
+        gray[y * EPD_WIDTH_BYTES+1] = 0xFF
         black[y * EPD_WIDTH_BYTES+1] = 0x00
-        grey[y * EPD_WIDTH_BYTES+1] = 0xFF
-        # 0xFF 0x00 -> dark gray
+        # 0xFF 0x00 -> light gray
+        gray[y * EPD_WIDTH_BYTES+2] = 0x00
         black[y * EPD_WIDTH_BYTES+2] = 0xFF
-        grey[y * EPD_WIDTH_BYTES+2] = 0x00
     # Draw frame and display it
-    # black = draw_frame(black)
     print("display_4gray_new()")
-    display_4gray_new(black, grey)          # Display the image
+    display_4gray_new(gray, black)          # Display the image
     # print("clear()")
     # clear()
     print("sleep()")
