@@ -1,4 +1,86 @@
 from epaper import EPaper, EPD_WIDTH_BYTES, EPD_HEIGHT
+# Add these imports at the top
+from font8x8 import FONT8X8
+
+# Add constants
+CHAR_WIDTH = const(8)
+CHAR_HEIGHT = const(8)
+PIXELS_PER_BYTE = const(8)
+
+def print_char(char, x, y, gray_buffer, black_buffer, color=0):
+    """Print a single character on the e-paper display.
+    Args:
+        char: Character to print (single ASCII character)
+        x: X position in pixels
+        y: Y position in pixels
+        gray_buffer: Buffer for gray bits
+        black_buffer: Buffer for black bits
+        color: Color value (0=black, 1=dark gray, 2=light gray, 3=white)
+    """
+    if not 0 <= x < EPD_WIDTH_BYTES * PIXELS_PER_BYTE or not 0 <= y < EPD_HEIGHT:
+        return
+        
+    # Get character bitmap from font
+    char_idx = ord(char) - 0x20  # Adjust index since font starts at space (0x20)
+    if char_idx < 0 or char_idx >= len(FONT8X8):
+        return
+    char_bitmap = FONT8X8[char_idx]
+    
+    # Calculate buffer positions
+    byte_x = x // PIXELS_PER_BYTE
+    bit_x = x % PIXELS_PER_BYTE
+    
+    # Set color bits according to grayscale value
+    gray_bit = 1 if color in (0, 1) else 0  
+    black_bit = 1 if color in (0, 2) else 0
+    
+    # Draw character bitmap
+    for cy in range(CHAR_HEIGHT):
+        if y + cy >= EPD_HEIGHT:
+            break
+            
+        row = char_bitmap[cy]
+        for cx in range(CHAR_WIDTH):
+            if x + cx >= EPD_WIDTH_BYTES * PIXELS_PER_BYTE:
+                break
+                
+            if row & (1 << (CHAR_WIDTH - 1 - cx)):
+                # Calculate byte position and bit mask
+                curr_byte_x = (x + cx) // PIXELS_PER_BYTE
+                curr_bit_x = (x + cx) % PIXELS_PER_BYTE
+                mask = 0xFF ^ (1 << (7 - curr_bit_x))
+                
+                # Set bits according to color
+                gray_byte = gray_buffer[curr_byte_x + (y + cy) * EPD_WIDTH_BYTES]
+                black_byte = black_buffer[curr_byte_x + (y + cy) * EPD_WIDTH_BYTES]
+                
+                if gray_bit:
+                    gray_byte &= mask
+                else:
+                    gray_byte |= (1 << (7 - curr_bit_x))
+                    
+                if black_bit:
+                    black_byte &= mask
+                else:
+                    black_byte |= (1 << (7 - curr_bit_x))
+                    
+                gray_buffer[curr_byte_x + (y + cy) * EPD_WIDTH_BYTES] = gray_byte
+                black_buffer[curr_byte_x + (y + cy) * EPD_WIDTH_BYTES] = black_byte
+
+def print_text(text, x, y, gray_buffer, black_buffer, color=0):
+    """Print text string on the display.
+    Args:
+        text: String to print
+        x: Starting X position in pixels
+        y: Starting Y position in pixels
+        gray_buffer: Buffer for gray bits
+        black_buffer: Buffer for black bits
+        color: Color value (0=black, 1=dark gray, 2=light gray, 3=white)
+    """
+    cursor_x = x
+    for char in text:
+        print_char(char, cursor_x, y, gray_buffer, black_buffer, color)
+        cursor_x += CHAR_WIDTH
 
 def draw_frame(image_data):
     """Draw a frame border on the display.
@@ -56,7 +138,10 @@ if __name__ == "__main__":
         # 0xFF 0x00 -> light gray
         gray[y * EPD_WIDTH_BYTES+2] = 0x00
         black[y * EPD_WIDTH_BYTES+2] = 0xFF
-        
+    
+    # Print test text
+    print_text("Coucou!", 80, 80, gray, black, 0)  # Print in black at position (10,10)
+    
     # Display the image
     print("display_4gray_new()")
     epd.display_4gray_new(gray, black)
