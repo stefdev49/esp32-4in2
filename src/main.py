@@ -44,7 +44,8 @@ def print_char(char, x, y, gray_buffer, black_buffer, color=0):
             if x + cx >= EPD_WIDTH_BYTES * PIXELS_PER_BYTE:
                 break
                 
-            if row & (1 << (CHAR_WIDTH - 1 - cx)):
+            # Changed this line to read bits from left to right
+            if row & (1 << cx):
                 # Calculate byte position and bit mask
                 curr_byte_x = (x + cx) // PIXELS_PER_BYTE
                 curr_bit_x = (x + cx) % PIXELS_PER_BYTE
