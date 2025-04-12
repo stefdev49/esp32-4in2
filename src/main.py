@@ -25,6 +25,7 @@ flag = 0
 # Display resolution constants
 EPD_WIDTH = 400
 EPD_HEIGHT = 300
+EPD_WIDTH_BYTES = EPD_WIDTH // 8  # Width in bytes (400/8 = 50)
 
 # Flag for display version (0=new, 1=old)
 flag = 0
@@ -354,7 +355,7 @@ def init_4gray():
 
 def clear():
     """Clear the display screen to white."""
-    width = (EPD_WIDTH + 7) // 8  # Width in bytes, ceiling division
+    width = EPD_WIDTH_BYTES
     height = EPD_HEIGHT
 
     send_command(0x24)
@@ -374,7 +375,7 @@ def display(image):
     Args:
         image: Buffer containing the image data
     """
-    width = (EPD_WIDTH + 7) // 8  # Width in bytes
+    width = EPD_WIDTH_BYTES
     height = EPD_HEIGHT
 
     send_command(0x24)
@@ -394,7 +395,7 @@ def display_new(image):
     Args:
         image: Buffer containing the image data
     """
-    width = (EPD_WIDTH + 7) // 8  # Width in bytes
+    width = EPD_WIDTH_BYTES
     height = EPD_HEIGHT
 
     send_command(0x24)
@@ -410,7 +411,7 @@ def display_fast(image):
     Args:
         image: Buffer containing the image data
     """
-    width = (EPD_WIDTH + 7) // 8  # Width in bytes
+    width = EPD_WIDTH_BYTES
     height = EPD_HEIGHT
 
     send_command(0x24)
@@ -432,10 +433,10 @@ def display_4gray(image):
     """
     send_command(0x24)
     for m in range(EPD_HEIGHT):
-        for i in range(EPD_WIDTH // 8):
+        for i in range(EPD_WIDTH_BYTES):
             temp3 = 0
             for j in range(2):
-                temp1 = image[(m * (EPD_WIDTH // 8) + i) * 2 + j]
+                temp1 = image[(m * EPD_WIDTH_BYTES + i) * 2 + j]
                 for k in range(2):
                     temp2 = temp1 & 0xC0
                     if temp2 == 0xC0:
@@ -466,10 +467,10 @@ def display_4gray(image):
 
     send_command(0x26)
     for m in range(EPD_HEIGHT):
-        for i in range(EPD_WIDTH // 8):
+        for i in range(EPD_WIDTH_BYTES):
             temp3 = 0
             for j in range(2):
-                temp1 = image[(m * (EPD_WIDTH // 8) + i) * 2 + j]
+                temp1 = image[(m * EPD_WIDTH_BYTES + i) * 2 + j]
                 for k in range(2):
                     temp2 = temp1 & 0xC0
                     if temp2 == 0xC0:
@@ -570,19 +571,19 @@ def draw_frame(image_data):
         Modified image_data with frame drawn
     """
     # clear buffer
-    for i in range(0, EPD_WIDTH // 8 * EPD_HEIGHT):
+    for i in range(0, EPD_WIDTH_BYTES * EPD_HEIGHT):
         image_data[i] = 0xFF
     # Draw first column
-    for i in range(0, EPD_WIDTH // 8 * EPD_HEIGHT, EPD_WIDTH // 8):
+    for i in range(0, EPD_WIDTH_BYTES * EPD_HEIGHT, EPD_WIDTH_BYTES):
         image_data[i] = 0x7F
     # Draw last column
-    for i in range(EPD_WIDTH // 8 - 1, EPD_WIDTH // 8 * EPD_HEIGHT, EPD_WIDTH // 8):
+    for i in range(EPD_WIDTH_BYTES - 1, EPD_WIDTH_BYTES * EPD_HEIGHT, EPD_WIDTH_BYTES):
         image_data[i] = 0xFE
     # Draw first row
-    for i in range(EPD_WIDTH // 8):
+    for i in range(EPD_WIDTH_BYTES):
         image_data[i] = 0x00
     # Draw last row
-    for i in range(EPD_WIDTH // 8 * (EPD_HEIGHT - 1), EPD_WIDTH // 8 * EPD_HEIGHT):
+    for i in range(EPD_WIDTH_BYTES * (EPD_HEIGHT - 1), EPD_WIDTH_BYTES * EPD_HEIGHT):
         image_data[i] = 0x00
         
     return image_data
@@ -595,7 +596,7 @@ if __name__ == "__main__":
     clear()
     print("display()")
     # Example image data (black and white)
-    image_data = bytearray(EPD_WIDTH // 8 * EPD_HEIGHT)  # Dummy image data
+    image_data = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)  # Dummy image data
     # Draw frame and display it
     image_data = draw_frame(image_data)
     display_new(image_data)          # Display the image
