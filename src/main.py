@@ -1,4 +1,4 @@
-from machine import Pin, SoftSPI, SPI
+from machine import Pin, SPI
 import time
 
 # Pin definitions for e-Paper display
@@ -101,9 +101,7 @@ def spi_write_byte(data):
 def spi_write_bytes(data, length=None):
     """Write multiple bytes to the SPI bus."""
     if USE_HARDWARE_SPI:
-        if length is None:
-            length = len(data)
-        spi.write(bytes(data[:length]))
+        spi.write(data)
     else:
         if length is None:
             length = len(data)
@@ -172,6 +170,19 @@ def send_data(data):
     dc.on()   # Data mode (DC pin high)
     cs.off()  # Select device (CS pin low)
     spi_write_byte(data)
+    cs.on()   # Deselect device (CS pin high)
+
+def send_data_bytes(data, length=None):
+    """Send multiple bytes of data to the e-Paper display."""
+    dc.on()   # Data mode (DC pin high)
+    cs.off()  # Select device (CS pin low)
+    if USE_HARDWARE_SPI:
+        spi_write_bytes(data)
+    else:
+        if length is None:
+            length = len(data)
+        for i in range(length):
+            spi_send_byte_soft(data[i])
     cs.on()   # Deselect device (CS pin high)
 
 def read_busy():
@@ -339,6 +350,7 @@ def init_4gray():
     
     set_windows(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
     set_cursor(0, 0)
+    read_busy()
 
 def clear():
     """Clear the display screen to white."""
@@ -374,6 +386,22 @@ def display(image):
     for j in range(height):
         for i in range(width):
             send_data(image[i + j * width])
+            
+    turn_on_display()
+
+def display_new(image):
+    """Display a black and white image.
+    Args:
+        image: Buffer containing the image data
+    """
+    width = (EPD_WIDTH + 7) // 8  # Width in bytes
+    height = EPD_HEIGHT
+
+    send_command(0x24)
+    send_data_bytes(image, width * EPD_HEIGHT)
+
+    send_command(0x26)
+    send_data_bytes(image, width * EPD_HEIGHT)
             
     turn_on_display()
 
@@ -541,6 +569,9 @@ def draw_frame(image_data):
     Returns:
         Modified image_data with frame drawn
     """
+    # clear buffer
+    for i in range(0, EPD_WIDTH // 8 * EPD_HEIGHT):
+        image_data[i] = 0xFF
     # Draw first column
     for i in range(0, EPD_WIDTH // 8 * EPD_HEIGHT, EPD_WIDTH // 8):
         image_data[i] = 0x7F
@@ -564,9 +595,11 @@ if __name__ == "__main__":
     clear()
     print("display()")
     # Example image data (black and white)
-    image_data = [0xFF] * (EPD_WIDTH // 8 * EPD_HEIGHT)  # Dummy image data
+    image_data = bytearray(EPD_WIDTH // 8 * EPD_HEIGHT)  # Dummy image data
     # Draw frame and display it
     image_data = draw_frame(image_data)
-    display(image_data)          # Display the image
-    print("sleep()") 
+    display_new(image_data)          # Display the image
+    # print("clear()")
+    # clear()
+    print("sleep()")
     sleep()                     # Put the display to sleep
