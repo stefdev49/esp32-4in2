@@ -159,6 +159,7 @@ def reset():
     rst.on()  # Set RST pin high
     sleep_ms(100)  # 100ms delay
 
+@micropython.native
 def send_command(command):
     """Send command to the e-Paper display."""
     dc.off()  # Command mode (DC pin low)
@@ -166,6 +167,7 @@ def send_command(command):
     spi_write_byte(command)
     cs.on()   # Deselect device (CS pin high)
 
+@micropython.native
 def send_data(data):
     """Send data to the e-Paper display."""
     dc.on()   # Data mode (DC pin high)
@@ -173,6 +175,7 @@ def send_data(data):
     spi_write_byte(data)
     cs.on()   # Deselect device (CS pin high)
 
+@micropython.native
 def send_data_bytes(data, length=None):
     """Send multiple bytes of data to the e-Paper display."""
     dc.on()   # Data mode (DC pin high)
@@ -186,6 +189,7 @@ def send_data_bytes(data, length=None):
             spi_send_byte_soft(data[i])
     cs.on()   # Deselect device (CS pin high)
 
+@micropython.native
 def read_busy():
     """Wait until the busy pin goes LOW (idle state)."""
     print("e-Paper busy")
@@ -193,6 +197,7 @@ def read_busy():
         sleep_ms(10)
     print("e-Paper busy release")
 
+@micropython.native
 def turn_on_display():
     """Turn on the display with normal mode."""
     send_command(0x22)
@@ -214,6 +219,7 @@ def turn_on_display_partial():
     send_command(0x20)
     read_busy()
 
+@micropython.native
 def turn_on_display_4gray():
     """Turn on the display in 4 gray scale mode."""
     send_command(0x22)
@@ -221,6 +227,7 @@ def turn_on_display_4gray():
     send_command(0x20)
     read_busy()
 
+@micropython.native
 def set_windows(x_start, y_start, x_end, y_end):
     """Set the display window area."""
     send_command(0x44)  # SET_RAM_X_ADDRESS_START_END_POSITION
@@ -233,6 +240,7 @@ def set_windows(x_start, y_start, x_end, y_end):
     send_data(y_end & 0xFF)
     send_data((y_end >> 8) & 0xFF)
 
+@micropython.native
 def set_cursor(x_start, y_start):
     """Set the cursor position."""
     send_command(0x4E)  # SET_RAM_X_ADDRESS_COUNTER
@@ -242,6 +250,7 @@ def set_cursor(x_start, y_start):
     send_data(y_start & 0xFF)
     send_data((y_start >> 8) & 0xFF)
 
+@micropython.native
 def load_4gray_lut():
     """Load the 4-gray Look-Up Table."""
     # WS byte 0~152
@@ -267,6 +276,7 @@ def load_4gray_lut():
     send_command(0x2C)
     send_data(LUT_ALL[232])  # VCOM
 
+@micropython.native
 def init():
     """Initialize the e-Paper display."""
     reset()
@@ -324,6 +334,7 @@ def init_fast(mode):
     set_cursor(0, 0)
     read_busy()
 
+@micropython.native
 def init_4gray():
     """Initialize the display in 4-gray mode."""
     reset()
@@ -363,14 +374,17 @@ def clear():
     """Clear the display screen to white."""
     width = EPD_WIDTH_BYTES
     height = EPD_HEIGHT
+    line = bytearray(width)
+    for i in range(width):
+        line[i] = 0xFF
 
     send_command(0x24)
-    for j in range(height*width):
-        send_data(0xFF)  # White
+    for j in range(height):
+        send_data_bytes(line)
 
     send_command(0x26)
-    for j in range(height*width):
-        send_data(0xFF)  # White
+    for j in range(height):
+        send_data_bytes(line)
             
     turn_on_display()
 
