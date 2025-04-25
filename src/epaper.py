@@ -375,7 +375,7 @@ class EPaper:
         sleep_ms(200)
 
     @micropython.native
-    def display_window(self, black, gray, x_start, y_start, width, height):
+    def display_window(self, black, x_start, y_start, width, height):
         """Display a partial region of the screen
         Args:
             image: bitmap data to display
@@ -407,11 +407,6 @@ class EPaper:
         # Send black image data
         self.send_command(0x24)
         self.send_data_bytes(black)
-
-        if gray is not None:
-            # Send gray image data
-            self.send_command(0x26)
-            self.send_data_bytes(gray)
 
         # Update display
         self.turn_on_display_partial()

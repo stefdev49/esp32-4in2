@@ -53,9 +53,9 @@ def black_and_white_demo(epd):
                 partial[x + y * bytes_width] = 0xF0
     
     print("partial display")
-    epd.display_window(partial, None, 0, 0, width, height)
+    epd.display_window(partial, 0, 0, width, height)
     sleep(1)
-    epd.display_window(partial, None, 64, 48, width, height)
+    epd.display_window(partial, 64, 48, width, height)
     sleep(1)
     sleep(3)
 
@@ -92,32 +92,6 @@ def four_gray_demo(epd):
     print("display_4gray()")
     epd.display_4gray(black, gray)
     sleep(2)
-
-    # Partial update
-    print("partial_display_4gray()")
-    width=64
-    height=48
-    bytes_width = width // 8
-    partial_black = bytearray(height * bytes_width)
-    for y in range(0, height):
-        for x in range(0, bytes_width):
-            if y % 8 < 4:
-                partial_black[x + y * bytes_width] = 0x0F
-            else:
-                partial_black[x + y * bytes_width] = 0xF0
-    partial_gray = bytearray(height * bytes_width)
-    for y in range(0, height):
-        for x in range(0, bytes_width):
-            if x %2 == 0:
-                partial_gray[x + y * bytes_width] = 0x00
-            else:
-                partial_gray[x + y * bytes_width] = 0xFF
-
-    print("partial display")
-    epd.display_window(partial_black, partial_gray, 0, 0, width, height)
-    sleep(1)
-    epd.display_window(partial_black, partial_gray, 256, 192, width, height)
-    sleep(1)
 
 if __name__ == "__main__":
     # Initialize display
