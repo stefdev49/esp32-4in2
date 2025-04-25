@@ -239,12 +239,12 @@ if __name__ == "__main__":
                 partial[x + y * 8] = 0xF0
     x=0
     y=0
-    epd.partial_display(partial, x, y, x+63, y+47)
+    epd.partial_display(partial, x, y, 64, 48)
     sleep(1)
     x=64
     y=32
-    epd.partial_display(partial, x, y, x+63, y+47)
-    
+    epd.partial_display(partial, x, y, 64, 48)
+
     sleep(4)
     epd.init()
     epd.clear()

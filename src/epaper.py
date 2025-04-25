@@ -194,15 +194,28 @@ class EPaper:
         self.read_busy()
 
     @micropython.native
-    def set_window(self, x_start, y_start, x_end, y_end):
-        """Set the display window area."""
+    def set_window(self, x_start, y_start, width, height):
+        """Set the display window area.
+            width of area must be multiple of 8
+        Args:
+            x_start: Starting X coordinate (must be multiple of 8)
+            y_start: Starting Y coordinate
+            width: Width of the area in pixels (must be multiple of 8)
+            height: Height of the area in pixels
+        """
+        if x_start % 8 != 0:
+            raise ValueError("x_start must be a multiple of 8")
+        if width % 8 != 0:
+            raise ValueError("width must be a multiple of 8")
+        
         self.send_command(0x44)  # SET_RAM_X_ADDRESS_START_END_POSITION
         self.send_data((x_start >> 3) & 0xFF)
-        self.send_data((x_end >> 3) & 0xFF)
+        self.send_data(((x_start + width -1) >> 3) & 0xFF)
         
         self.send_command(0x45)  # SET_RAM_Y_ADDRESS_START_END_POSITION
         self.send_data(y_start & 0xFF)
         self.send_data((y_start >> 8) & 0xFF)
+        y_end = y_start + height - 1
         self.send_data(y_end & 0xFF)
         self.send_data((y_end >> 8) & 0xFF)
 
@@ -260,7 +273,7 @@ class EPaper:
         self.send_command(0x11)   # data entry mode
         self.send_data(0x03)      # X-mode
         
-        self.set_window(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
+        self.set_window(0, 0, EPD_WIDTH, EPD_HEIGHT)
         self.set_cursor(0, 0)
         self.read_busy()
 
@@ -290,7 +303,7 @@ class EPaper:
         self.send_command(0x11)   # data entry mode
         self.send_data(0x03)      # X-mode
         
-        self.set_window(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
+        self.set_window(0, 0, EPD_WIDTH, EPD_HEIGHT)
         self.set_cursor(0, 0)
         self.read_busy()
 
@@ -362,14 +375,14 @@ class EPaper:
         sleep_ms(200)
 
     @micropython.native
-    def partial_display(self, image, x_start, y_start, x_end, y_end):
+    def partial_display(self, image, x_start, y_start, width, height):
         """Display a partial region of the screen
         Args:
             image: bitmap data to display
             x_start: starting X coordinate (must be multiple of 8)
             y_start: starting Y coordinate
-            x_end: ending X coordinate (must be multiple of 8)
-            y_end: ending Y coordinate
+            width: width of the area in pixels (must be multiple of 8)
+            height: height of the area in pixels
         """
         # Enter partial mode
         self.send_command(0x21)
@@ -384,7 +397,7 @@ class EPaper:
         self.send_data(0x03)  # X increment, Y increment
         
         # Set window
-        self.set_window(x_start, y_start, x_end, y_end)
+        self.set_window(x_start, y_start, width, height)
 
         # Set cursor
         self.set_cursor(x_start, y_start)
