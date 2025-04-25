@@ -94,6 +94,7 @@ class EPaper:
         else:
             self.spi_send_byte_soft(data)
 
+    @micropython.native
     def spi_write_bytes(self, data, length=None):
         """Write multiple bytes to the SPI bus."""
         if USE_HARDWARE_SPI:
@@ -104,6 +105,7 @@ class EPaper:
             for i in range(length):
                 self.spi_send_byte_soft(data[i])
 
+    @micropython.native
     def spi_send_byte_soft(self, data):
         """Software SPI implementation to send a byte."""
         self.cs.off()  # Active low
@@ -149,6 +151,7 @@ class EPaper:
             sleep_ms(10)
         print("e-Paper busy release")
 
+    @micropython.native
     def reset(self):
         """Software reset for the e-Paper display."""
         self.rst.on()  # Set RST pin high
@@ -166,6 +169,7 @@ class EPaper:
         self.send_command(0x20)
         self.read_busy()
 
+    @micropython.native
     def turn_on_display_fast(self):
         """Turn on the display with fast mode."""
         self.send_command(0x22)
@@ -173,6 +177,7 @@ class EPaper:
         self.send_command(0x20)
         self.read_busy()
 
+    @micropython.native
     def turn_on_display_partial(self):
         """Turn on the display for partial refresh."""
         self.send_command(0x22)
@@ -184,12 +189,12 @@ class EPaper:
     def turn_on_display_4gray(self):
         """Turn on the display in 4 gray scale mode."""
         self.send_command(0x22)
-        self.send_data(0xCF)  # CF
+        self.send_data(0xCF)
         self.send_command(0x20)
         self.read_busy()
 
     @micropython.native
-    def set_windows(self, x_start, y_start, x_end, y_end):
+    def set_window(self, x_start, y_start, x_end, y_end):
         """Set the display window area."""
         self.send_command(0x44)  # SET_RAM_X_ADDRESS_START_END_POSITION
         self.send_data((x_start >> 3) & 0xFF)
@@ -237,6 +242,7 @@ class EPaper:
         self.send_command(0x2C)
         self.send_data(LUT_ALL[232])  # VCOM
 
+    @micropython.native
     def init(self):
         """Initialize the e-Paper display."""
         self.reset()
@@ -254,10 +260,11 @@ class EPaper:
         self.send_command(0x11)   # data entry mode
         self.send_data(0x03)      # X-mode
         
-        self.set_windows(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
+        self.set_window(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
         self.set_cursor(0, 0)
         self.read_busy()
 
+    @micropython.native
     def init_4gray(self):
         """Initialize the display in 4-gray mode."""
         self.reset()
@@ -283,10 +290,11 @@ class EPaper:
         self.send_command(0x11)   # data entry mode
         self.send_data(0x03)      # X-mode
         
-        self.set_windows(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
+        self.set_window(0, 0, EPD_WIDTH-1, EPD_HEIGHT-1)
         self.set_cursor(0, 0)
         self.read_busy()
 
+    @micropython.native
     def clear(self):
         """Clear the display screen to white."""
         line = bytearray(EPD_WIDTH_BYTES)
@@ -303,6 +311,7 @@ class EPaper:
             
         self.turn_on_display()
 
+    @micropython.native
     def display_4gray_new(self, gray, black):
         """Display a 4 gray levels image
         Args:
@@ -323,6 +332,26 @@ class EPaper:
                 
         self.turn_on_display_4gray()
 
+
+    @micropython.native
+    def display(self,black): 
+        """Display a black and white bitmap
+        Args:
+            black: bitmap to display
+        Levels are inverted :
+        | black | color      |
+        | 0xFF  | white      |
+        | 0x00  | black      |
+        """
+        self.send_command(0x24)
+        self.send_data_bytes(black, EPD_WIDTH_BYTES * EPD_HEIGHT)
+
+        self.send_command(0x26)
+        self.send_data_bytes(black, EPD_WIDTH_BYTES * EPD_HEIGHT)
+                
+        self.turn_on_display()
+
+    @micropython.native
     def sleep(self):
         """Put display into deep sleep mode."""
         self.send_command(0x10)  # Deep sleep

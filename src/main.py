@@ -195,12 +195,10 @@ if __name__ == "__main__":
     epd.init()
     print("clear()")
     epd.clear()
-    print("init_4gray()")
     
     # Create image buffers
     gray = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)
     black = bytearray(EPD_WIDTH_BYTES * EPD_HEIGHT)
-    epd.init_4gray()
     
     # Initialize buffers to white
     for i in range(EPD_WIDTH_BYTES * EPD_HEIGHT):
@@ -225,12 +223,11 @@ if __name__ == "__main__":
     
     # Print test text
     print_text("Coucou!", 80, 80, gray, black, 0)  # Print in black at position (80,80)
-    print_text_scaled("COUCOU!", 80, 90, 2, gray, black, 1)  # Print in dark gray scaled x2
-    
+    print_text_scaled("COUCOU!", 80, 90, 2, gray, black, 0)  # Print in black scaled x2
     
     # Display the image
-    print("display_4gray_new()")
-    epd.display_4gray_new(gray, black)
+    print("display()")
+    epd.display(black)
     
     # Put display to sleep
     print("sleep()")
