@@ -227,7 +227,7 @@ if __name__ == "__main__":
     
     # Display the image
     print("display()")
-    epd.display(black)
+    epd.display(black, True)
     
     # Put display to sleep
     print("sleep()")

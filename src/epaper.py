@@ -334,7 +334,7 @@ class EPaper:
 
 
     @micropython.native
-    def display(self,black): 
+    def display(self,black, fast=False): 
         """Display a black and white bitmap
         Args:
             black: bitmap to display
@@ -348,8 +348,11 @@ class EPaper:
 
         self.send_command(0x26)
         self.send_data_bytes(black, EPD_WIDTH_BYTES * EPD_HEIGHT)
-                
-        self.turn_on_display()
+
+        if fast:
+            self.turn_on_display_fast()
+        else:        
+            self.turn_on_display()
 
     @micropython.native
     def sleep(self):
