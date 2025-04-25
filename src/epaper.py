@@ -325,7 +325,7 @@ class EPaper:
         self.turn_on_display()
 
     @micropython.native
-    def display_4gray_new(self, gray, black):
+    def display_4gray(self, gray, black):
         """Display a 4 gray levels image
         Args:
             black: most significant darkness
@@ -375,7 +375,7 @@ class EPaper:
         sleep_ms(200)
 
     @micropython.native
-    def partial_display(self, image, x_start, y_start, width, height):
+    def display_window(self, black, gray, x_start, y_start, width, height):
         """Display a partial region of the screen
         Args:
             image: bitmap data to display
@@ -404,9 +404,14 @@ class EPaper:
 
         self.read_busy()
 
-        # Send image data
+        # Send black image data
         self.send_command(0x24)
-        self.send_data_bytes(image)
+        self.send_data_bytes(black)
+
+        if gray is not None:
+            # Send gray image data
+            self.send_command(0x26)
+            self.send_data_bytes(gray)
 
         # Update display
         self.turn_on_display_partial()

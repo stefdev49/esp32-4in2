@@ -23,8 +23,9 @@ check_and_copy() {
 }
 
 # Process all Python files in src directory
-for file in src/*.py; do
-    if [ -f "$file" ]; then
-        check_and_copy "$file"
+for file in draw_utils.py font8x8.py epaper.py; do
+    if [ -f "src/$file" ]; then
+        check_and_copy "src/$file"
     fi
 done
+mpremote run src/main.py
