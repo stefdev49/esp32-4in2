@@ -371,21 +371,6 @@ class EPaper:
             x_end: ending X coordinate (must be multiple of 8)
             y_end: ending Y coordinate
         """
-        # Calculate byte positions
-        if((x_start % 8 + x_end % 8 == 8 and x_start % 8 > x_end % 8) or 
-           x_start % 8 + x_end % 8 == 0 or (x_end - x_start) % 8 == 0):
-            x_start_byte = x_start // 8
-            x_end_byte = x_end // 8
-        else:
-            x_start_byte = x_start // 8
-            x_end_byte = x_end // 8 if x_end % 8 == 0 else (x_end // 8) + 1
-
-        width = x_end_byte - x_start_byte
-        image_counter = width * (y_end - y_start)
-        
-        x_end_byte -= 1
-        y_end -= 1
-
         # Enter partial mode
         self.send_command(0x21)
         self.send_data(0x00)
@@ -399,28 +384,16 @@ class EPaper:
         self.send_data(0x03)  # X increment, Y increment
         
         # Set window
-        self.send_command(0x44)  # X start/end
-        self.send_data(x_start_byte & 0xFF)
-        self.send_data(x_end_byte & 0xFF)
-        
-        self.send_command(0x45)  # Y start/end
-        self.send_data(y_start & 0xFF)
-        self.send_data((y_start >> 8) & 0x01)
-        self.send_data(y_end & 0xFF)
-        self.send_data((y_end >> 8) & 0x01)
+        self.set_window(x_start, y_start, x_end, y_end)
 
         # Set cursor
-        self.send_command(0x4E)  # X
-        self.send_data(x_start_byte & 0xFF)
-        self.send_command(0x4F)  # Y
-        self.send_data(y_start & 0xFF)
-        self.send_data((y_start >> 8) & 0x01)
+        self.set_cursor(x_start, y_start)
 
         self.read_busy()
 
         # Send image data
         self.send_command(0x24)
-        self.send_data_bytes(image, image_counter)
+        self.send_data_bytes(image)
 
         # Update display
         self.turn_on_display_partial()
