@@ -205,7 +205,7 @@ if __name__ == "__main__":
     for i in range(EPD_WIDTH_BYTES * EPD_HEIGHT):
         gray[i] = 0xFF
         black[i] = 0xFF
-        
+
     # Draw frame and test pattern
     black = draw_frame(black)
     for y in range(0, EPD_HEIGHT):
@@ -223,14 +223,16 @@ if __name__ == "__main__":
     draw_line(0, 0, 399, 299, gray, black, color=0)  # Draw black line
     
     # Print test text
-    print_text("Coucou!", 80, 80, gray, black, 0)  # Print in black at position (80,80)
-    print_text_scaled("COUCOU!", 80, 90, 2, gray, black, 0)  # Print in black scaled x2
+    print_text_scaled("BLACK and WHITE demo", 16, 64, 2, gray, black, 0)
     
     # Display the image
     print("display()")
     epd.display(black, True)
+    sleep(2)
 
     # Partial update
+    print_text_scaled("Partial refresh demo", 16, 128, 2, gray, black, 0)
+    epd.display(black, True)
     print("partial_display()")
     partial = bytearray(8 * 48)
     for y in range(0, 48):
@@ -242,11 +244,38 @@ if __name__ == "__main__":
     x=0
     y=0
     epd.partial_display(partial, x, y, x+63, y+47)
-    sleep(1)
+    sleep(2)
+
     x=64
     y=32
-    epd.partial_display(partial, x, y, x+63, y+47)  
+    epd.partial_display(partial, x, y, x+63, y+47)
+    sleep(2)
 
+    # clear black and grau buffers
+    for i in range(EPD_WIDTH_BYTES * EPD_HEIGHT):
+        gray[i] = 0xFF
+        black[i] = 0xFF
+    for y in range(0, EPD_HEIGHT):
+        # 0x00 0x00 -> black
+        gray[y * EPD_WIDTH_BYTES] = 0x00
+        black[y * EPD_WIDTH_BYTES] = 0x00
+        # 0x00 0xFF -> dark gray
+        gray[y * EPD_WIDTH_BYTES+1] = 0xFF
+        black[y * EPD_WIDTH_BYTES+1] = 0x00
+        # 0xFF 0x00 -> light gray
+        gray[y * EPD_WIDTH_BYTES+2] = 0x00
+        black[y * EPD_WIDTH_BYTES+2] = 0xFF
+    # gray levels demo
+    epd.init_4gray()
+    
+    print_text_scaled("Gray levels demo", 16, 64, 2, gray, black, 0)
+    print_text_scaled("Gray levels demo", 16, 96, 2, gray, black, 1)
+    print_text_scaled("Gray levels demo", 16, 128, 2, gray, black, 2)
+    print("display_4gray()")
+    epd.display_4gray_new(gray, black)
     # Put display to sleep
+    sleep(4)
+    epd.init()
+    epd.clear()
     print("sleep()")
     epd.sleep()
