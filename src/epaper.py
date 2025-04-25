@@ -360,3 +360,67 @@ class EPaper:
         self.send_command(0x10)  # Deep sleep
         self.send_data(0x01)
         sleep_ms(200)
+
+    @micropython.native
+    def partial_display(self, image, x_start, y_start, x_end, y_end):
+        """Display a partial region of the screen
+        Args:
+            image: bitmap data to display
+            x_start: starting X coordinate (must be multiple of 8)
+            y_start: starting Y coordinate
+            x_end: ending X coordinate (must be multiple of 8)
+            y_end: ending Y coordinate
+        """
+        # Calculate byte positions
+        if((x_start % 8 + x_end % 8 == 8 and x_start % 8 > x_end % 8) or 
+           x_start % 8 + x_end % 8 == 0 or (x_end - x_start) % 8 == 0):
+            x_start_byte = x_start // 8
+            x_end_byte = x_end // 8
+        else:
+            x_start_byte = x_start // 8
+            x_end_byte = x_end // 8 if x_end % 8 == 0 else (x_end // 8) + 1
+
+        width = x_end_byte - x_start_byte
+        image_counter = width * (y_end - y_start)
+        
+        x_end_byte -= 1
+        y_end -= 1
+
+        # Enter partial mode
+        self.send_command(0x21)
+        self.send_data(0x00)
+        self.send_data(0x00)
+
+        self.send_command(0x3C)
+        self.send_data(0x80)
+
+        # Set data entry mode
+        self.send_command(0x11)
+        self.send_data(0x03)  # X increment, Y increment
+        
+        # Set window
+        self.send_command(0x44)  # X start/end
+        self.send_data(x_start_byte & 0xFF)
+        self.send_data(x_end_byte & 0xFF)
+        
+        self.send_command(0x45)  # Y start/end
+        self.send_data(y_start & 0xFF)
+        self.send_data((y_start >> 8) & 0x01)
+        self.send_data(y_end & 0xFF)
+        self.send_data((y_end >> 8) & 0x01)
+
+        # Set cursor
+        self.send_command(0x4E)  # X
+        self.send_data(x_start_byte & 0xFF)
+        self.send_command(0x4F)  # Y
+        self.send_data(y_start & 0xFF)
+        self.send_data((y_start >> 8) & 0x01)
+
+        self.read_busy()
+
+        # Send image data
+        self.send_command(0x24)
+        self.send_data_bytes(image, image_counter)
+
+        # Update display
+        self.turn_on_display_partial()

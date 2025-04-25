@@ -1,7 +1,8 @@
 from epaper import EPaper, EPD_WIDTH_BYTES, EPD_HEIGHT
 import micropython
 from font8x8 import FONT8X8
-from micropython import const  # Add const import
+from micropython import const
+from time import sleep
 
 # Constants
 CHAR_WIDTH = const(8)
@@ -228,7 +229,24 @@ if __name__ == "__main__":
     # Display the image
     print("display()")
     epd.display(black, True)
-    
+
+    # Partial update
+    print("partial_display()")
+    partial = bytearray(8 * 48)
+    for y in range(0, 48):
+        for x in range(0, 8):
+            if y % 8 < 4:
+                partial[x + y * 8] = 0x0F
+            else:
+                partial[x + y * 8] = 0xF0
+    x=0
+    y=0
+    epd.partial_display(partial, x, y, x+63, y+47)
+    sleep(1)
+    x=64
+    y=32
+    epd.partial_display(partial, x, y, x+63, y+47)  
+
     # Put display to sleep
     print("sleep()")
     epd.sleep()
