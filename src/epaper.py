@@ -68,7 +68,9 @@ class EPaper:
         self.setup_pins()
 
     def setup_pins(self):
-        """Initialize all pins and SPI for the e-Paper display."""
+        """Initialize all pins and SPI for the e-Paper display.
+        This method sets up the pins for the display and initializes the SPI interface.
+        It uses hardware SPI if USE_HARDWARE_SPI is set to True, otherwise it uses software SPI."""
         if USE_HARDWARE_SPI:
             self.spi = SPI(1, baudrate=4000000, polarity=0, phase=0, firstbit=SPI.MSB,
                           sck=Pin(SCK_PIN), mosi=Pin(SDI_PIN))
@@ -88,7 +90,10 @@ class EPaper:
 
     @micropython.native
     def spi_write_byte(self, data):
-        """Write a single byte to the SPI bus."""
+        """Write a single byte to the SPI bus.
+        Args:
+            data: The byte to be sent
+        """
         if USE_HARDWARE_SPI:
             self.spi.write(bytes([data]))
         else:
