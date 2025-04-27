@@ -1,7 +1,7 @@
-from epaper import EPaper, EPD_WIDTH_BYTES, EPD_HEIGHT
 import micropython
-from font8x8 import FONT8X8
 from micropython import const
+from epaper import EPaper, EPD_WIDTH_BYTES, EPD_HEIGHT
+from font8x8 import FONT8X8
 
 # Constants
 CHAR_WIDTH = const(8)
@@ -10,7 +10,16 @@ PIXELS_PER_BYTE = const(8)
 
 @micropython.native
 def draw_line(x1, y1, x2, y2, gray_buffer, black_buffer, color=0):
-    """Draw a single line using Bresenham's algorithm"""
+    """Draw a single line using Bresenham's algorithm
+    Args:
+        x1: Starting X position in pixels
+        y1: Starting Y position in pixels
+        x2: Ending X position in pixels
+        y2: Ending Y position in pixels
+        gray_buffer: Buffer for gray bits
+        black_buffer: Buffer for black bits
+        color: Color value (0=black, 1=dark gray, 2=light gray, 3=white)
+    """
     dx = abs(x2 - x1)
     dy = abs(y2 - y1)
     sx = 1 if x1 < x2 else -1

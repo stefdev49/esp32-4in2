@@ -29,6 +29,13 @@ for file in draw_utils.py font8x8.py epaper.py; do
     fi
 done
 
+# process all data files in data directory
+for file in src/data/*; do
+    if [ -f "$file" ]; then
+        check_and_copy "$file"
+    fi
+done
+
 if [ $# -eq 0 ]; then
     echo "Running main.py..."
     mpremote run src/main.py

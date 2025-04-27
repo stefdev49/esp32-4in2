@@ -15,46 +15,38 @@ e-paper pins:
 | GND | Ground | GND |
 | VCC | Power supply (3.3V) | 3.3V |
 
-```mermaid
-graph LR
-    subgraph E-Paper
-        BUSY[BUSY]
-        RST[RST]
-        DC[DC]
-        CS[CS]
-        CLK[CLK]
-        DIN[DIN]
-        GND[GND]
-        VCC[VCC]
-    end
-    
-    subgraph ESP32
-        GPIO13[GPIO13]
-        GPIO12[GPIO12]
-        GPIO14[GPIO14]
-        GPIO27[GPIO27]
-        GPIO18[GPIO18]
-        GPIO23[GPIO23]
-        GND2[GND]
-        V33[3.3V]
-    end
-    
-    BUSY --> GPIO13
-    RST --> GPIO12
-    DC --> GPIO14
-    CS --> GPIO27
-    CLK --> GPIO18
-    DIN --> GPIO23
-    GND --> GND2
-    VCC --> V33
+![schematic](docs/images/circuit.png)
+
+## TOOLS// ...existing code...
+
+### Deploy Script Usage
+
+The `deploy.sh` script automates the process of deploying code to the ESP32:
+
+```bash
+./deploy.sh src/file.py
 ```
 
-Note 5-2: This pin (D/C#) is Data/Command control pin connecting to the MCU. When the pin is pulled HIGH, the data will be
-interpreted as data. When the pin is pulled Low, the data will be interpreted as command.
-Note 5-3: This pin (RES#) is reset signal input. The Reset is active Low.
-Note 5-4: This pin (BUSY) is Busy state output pin. When Busy is low, the operation of chip should not be interrupted and any
-commands should not be issued to the module. The driver IC will put Busy pin low when the driver IC is working such
-as:
-- Outputting display waveform; or
-- Programming with OTP
-- Communicating with digital temperature sensor
+The script will:
+1. Connect to the ESP32
+2. Copy all necessary files to the device
+3. Execute the specified file or main.py if no file is specified
+
+### Image Conversion
+
+The `tools/to_gray.sh` script converts images to the correct format for the e-paper display:
+
+```bash
+./tools/to_gray.sh input_image.jpg
+```
+
+Features:
+- Converts images to 2-bit grayscale (4 levels)
+- Outputs 2 raw binary files suitable for gray and black data
+
+Example:
+```bash
+./tools/to_gray.sh images/photo.png
+# Creates: images/photo.gray
+```
+
