@@ -187,3 +187,65 @@ def draw_frame(image_data):
         image_data[i] = 0x00
         
     return image_data
+
+def load_raw_image(buffer, x, y, byte_width, filename, image_width, image_height):
+    """Load a raw image file into a bytearray.
+    Args:
+        buffer: Buffer to load the image into
+        x: X position in pixels in buffer
+        y: Y position in pixels in buffer
+        byte_width: Width of the buffer in bytes
+        filename: Path to the image file
+        image_width: Width of the image in pixels
+        image_height: Height of the image in pixels
+    Returns:
+        Bytearray containing the image data
+    """
+    try:
+        # Calculate bytes needed for image width (rounded up to nearest byte)
+        image_byte_width = (image_width + 7) // 8
+        
+        # Open file in binary mode
+        with open(filename, 'rb') as f:
+            for row in range(image_height):
+                if y + row >= EPD_HEIGHT:
+                    break
+                    
+                # Read one row of image data
+                row_data = f.read(image_byte_width)
+                if not row_data:
+                    break
+                    
+                # Calculate destination position in buffer
+                dest_y = y + row
+                dest_x_byte = x // 8
+                x_offset = x % 8
+                
+                # Process each byte in the row
+                for col_byte in range(min(image_byte_width, (EPD_WIDTH_BYTES * 8 - x) // 8)):
+                    if dest_x_byte + col_byte >= byte_width:
+                        break
+                        
+                    src_byte = row_data[col_byte]
+                    
+                    # If x is byte-aligned, simple copy
+                    if x_offset == 0:
+                        buffer[dest_x_byte + col_byte + dest_y * byte_width] = src_byte
+                    else:
+                        # Handle unaligned x position by shifting bits
+                        curr_byte = (src_byte >> x_offset)
+                        if dest_x_byte + col_byte < byte_width:
+                            buffer[dest_x_byte + col_byte + dest_y * byte_width] &= ~(0xFF >> x_offset)
+                            buffer[dest_x_byte + col_byte + dest_y * byte_width] |= curr_byte
+                            
+                        # Handle overflow bits to next byte
+                        if x_offset and (dest_x_byte + col_byte + 1) < byte_width:
+                            next_byte = (src_byte << (8 - x_offset)) & 0xFF
+                            buffer[dest_x_byte + col_byte + 1 + dest_y * byte_width] &= ~(0xFF << (8 - x_offset))
+                            buffer[dest_x_byte + col_byte + 1 + dest_y * byte_width] |= next_byte
+                            
+        return buffer
+        
+    except OSError as e:
+        print("Error loading image:", e)
+        return buffer

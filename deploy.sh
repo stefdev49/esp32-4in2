@@ -28,4 +28,11 @@ for file in draw_utils.py font8x8.py epaper.py; do
         check_and_copy "src/$file"
     fi
 done
-mpremote run src/main.py
+
+if [ $# -eq 0 ]; then
+    echo "Running main.py..."
+    mpremote run src/main.py
+else
+    echo "Running $@..."
+    mpremote run $@
+fi
