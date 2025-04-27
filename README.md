@@ -1,4 +1,14 @@
-# WAVESHRE 4.2 e-paper with ESP-WROOM-32
+# WAVESHARE 4.2 e-paper with ESP-WROOM-32
+
+This project demonstrates how to use a Waveshare 4.2 inch e-paper display with an ESP-WROOM-32 microcontroller. The code is designed to run on MicroPython and includes a simple example of displaying an image on the e-paper screen.
+
+![demo](docs/images/demo.jpg)
+
+## REQUIREMENTS
+
+- ESP32 board (ESP-WROOM-32)
+- Waveshare 4.2 inch e-paper display
+- MicroPython firmware installed on the ESP32
 
 ## WIRING
 
@@ -17,7 +27,7 @@ e-paper pins:
 
 ![schematic](docs/images/circuit.png)
 
-## TOOLS// ...existing code...
+## TOOLS
 
 ### Deploy Script Usage
 
